@@ -1,0 +1,71 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vendor • QuickMarket 180</title>
+  <style>
+    body{font-family:system-ui,Arial,sans-serif;margin:0;background:#f6f7f9}
+    header{padding:12px 16px;background:#111;color:#fff;display:flex;gap:8px;align-items:center}
+    input, button{padding:10px;border-radius:10px;border:1px solid #ddd}
+    .wrap{padding:16px}
+    .card{background:#fff;border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.06);padding:12px;margin-bottom:10px}
+  </style>
+</head>
+<body>
+<header>
+  <b>Vendor</b>
+  <span style="flex:1"></span>
+  <input id="email" placeholder="email">
+  <input id="password" placeholder="password" type="password">
+  <button onclick="login()">Login</button>
+</header>
+<div class="wrap">
+  <div class="card">
+    <b>Add Item</b><br>
+    <input id="name" placeholder="name">
+    <input id="price" placeholder="price ₹">
+    <input id="stock" placeholder="stock">
+    <button onclick="addItem()">Create</button>
+  </div>
+  <div id="items"></div>
+  <div class="card">
+    <button onclick="loadOrders()">Load Orders</button>
+    <div id="orders"></div>
+  </div>
+</div>
+<script>
+let token=null;
+async function login(){
+  const r = await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.value,password:password.value})});
+  const j = await r.json(); if(j.token){ token=j.token; alert('Logged in'); loadItems(); } else alert(JSON.stringify(j));
+}
+async function loadItems(){
+  const r = await fetch('/api/vendor/items',{headers:{'Authorization':'Bearer '+token}});
+  const items = await r.json();
+  itemsDiv.innerHTML = ''; document.getElementById('items').innerHTML='';
+  document.getElementById('items').innerHTML = items.map(i=>`<div class="card"><b>${i.name}</b> ₹ ${(i.price_paise/100).toFixed(2)} (stock ${i.stock})</div>`).join('');
+}
+async function addItem(){
+  const body = {name:name.value, price_paise:Math.round(parseFloat(price.value)*100), stock:parseInt(stock.value||'0')};
+  const r = await fetch('/api/vendor/items',{method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j = await r.json(); alert(JSON.stringify(j)); loadItems();
+}
+async function loadOrders(){
+  const r = await fetch('/api/vendor/orders',{headers:{'Authorization':'Bearer '+token}});
+  const orders = await r.json();
+  ordersDiv.innerHTML = document.getElementById('orders').innerHTML = orders.map(o=>`<div class="card">
+    <b>${o.order_code}</b> — ${o.status}<br>
+    ₹ ${(o.grand_total_paise/100).toFixed(2)}<br>
+    <button onclick="setStatus(${o.id},'ACCEPTED')">Accept</button>
+    <button onclick="setStatus(${o.id},'PREPARING')">Preparing</button>
+    <button onclick="setStatus(${o.id},'DISPATCHED')">Dispatch</button>
+    <button onclick="setStatus(${o.id},'CANCELLED')">Cancel</button>
+  </div>`).join('');
+}
+async function setStatus(id, status){
+  const r = await fetch('/api/vendor/orders/'+id+'/status',{method:'PATCH',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({status})});
+  const j = await r.json(); alert(JSON.stringify(j)); loadOrders();
+}
+</script>
+</body>
+</html>

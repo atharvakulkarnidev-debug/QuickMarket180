@@ -1,0 +1,74 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin • QuickMarket 180</title>
+  <style>
+    body{font-family:system-ui,Arial,sans-serif;margin:0;background:#f6f7f9}
+    header{padding:12px 16px;background:#111;color:#fff;display:flex;gap:8px;align-items:center}
+    input, button{padding:10px;border-radius:10px;border:1px solid #ddd}
+    .wrap{padding:16px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+    .card{background:#fff;border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.06);padding:12px}
+  </style>
+</head>
+<body>
+<header>
+  <b>Admin</b>
+  <span style="flex:1"></span>
+  <input id="email" placeholder="email">
+  <input id="password" placeholder="password" type="password">
+  <button onclick="login()">Login</button>
+</header>
+<div class="wrap">
+  <div class="grid">
+    <div class="card">
+      <h3>Vendors</h3>
+      <div id="vendors"></div>
+    </div>
+    <div class="card">
+      <h3>Delivery Applications</h3>
+      <div id="apps"></div>
+    </div>
+    <div class="card">
+      <h3>Payments Report</h3>
+      <div id="payments"></div>
+    </div>
+  </div>
+</div>
+<script>
+let token=null;
+async function login(){
+  const r = await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.value,password:password.value})});
+  const j = await r.json(); if(j.token){ token=j.token; alert('Logged in'); loadAll(); } else alert(JSON.stringify(j));
+}
+async function loadAll(){ vendorsList(); appsList(); payments(); }
+async function vendorsList(){
+  const r = await fetch('/api/admin/vendors',{headers:{'Authorization':'Bearer '+token}});
+  const v = await r.json();
+  vendors.innerHTML = v.map(x=>`<div><b>${x.name}</b> — ${x.is_open?'Open':'Closed'} — Commission ${x.commission_pct}%
+    <button onclick="vend(${x.id},{is_open:${x.is_open?0:1}})">${x.is_open?'Close':'Open'}</button></div>`).join('');
+}
+async function vend(id, body){
+  const r = await fetch('/api/admin/vendors/'+id,{method:'PATCH',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  alert((await r.json()).message); vendorsList();
+}
+async function appsList(){
+  const r = await fetch('/api/admin/delivery-applications',{headers:{'Authorization':'Bearer '+token}});
+  const a = await r.json();
+  apps.innerHTML = a.map(x=>`<div><b>${x.name}</b> (${x.phone}) — ${x.city||'-'} — ${x.status}
+  <button onclick="app(${x.id},'APPROVED')">Approve</button>
+  <button onclick="app(${x.id},'REJECTED')">Reject</button></div>`).join('');
+}
+async function app(id, action){
+  const r = await fetch('/api/admin/delivery-applications/'+id,{method:'PATCH',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action})});
+  alert((await r.json()).message); appsList();
+}
+async function payments(){
+  const r = await fetch('/api/admin/reports/payments',{headers:{'Authorization':'Bearer '+token}});
+  const rows = await r.json();
+  payments.innerHTML = rows.map(r=>`<div>${r.vendor_name}: Orders ${r.orders_count}, Payout ₹ ${(r.payout_paise/100).toFixed(2)}</div>`).join('');
+}
+</script>
+</body>
+</html>

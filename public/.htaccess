@@ -1,0 +1,3 @@
+# public/.htaccess
+Options -Indexes
+DirectoryIndex index.html
